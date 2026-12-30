@@ -31,19 +31,20 @@ def git_commit() -> str:
         return "unknown"
 
 
-def record_run(cfg: dict, step: str, **details) -> dict:
-    now = datetime.now(UTC)
-    run = {
-        "run_id": f"{step}-{now:%Y%m%dT%H%M%S%fZ}",
+def new_run(cfg: dict, step: str) -> dict:
+    """Identify a run: which scenes, config and code it used."""
+    return {
+        "run_id": f"{step}-{datetime.now(UTC):%Y%m%dT%H%M%S%fZ}",
         "step": step,
         "event_id": cfg["event_id"],
         "scenes": cfg["scenes"],
         "config_hash": cfg["config_hash"],
         "git_commit": git_commit(),
-        **details,
     }
+
+
+def save_run(cfg: dict, run: dict, **details) -> None:
     path = Path(cfg["data_dir"]) / "runs.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a") as f:
-        f.write(json.dumps(run) + "\n")
-    return run
+        f.write(json.dumps({**run, **details}) + "\n")

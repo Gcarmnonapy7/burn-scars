@@ -3,9 +3,11 @@
 from pathlib import Path
 from typing import Annotated
 
+import geopandas as gpd
+import pyarrow.parquet as pq
 import typer
 
-from burnscar import config, lakehouse
+from burnscar import burned, config, lakehouse
 from burnscar.boundary import ingest_boundary
 from burnscar.ingest import IngestError, ingest_scenes
 
@@ -22,6 +24,7 @@ def main() -> None:
 def ingest(config_path: Config) -> None:
     """Fetch the band windows and the park boundary into the bronze layer."""
     cfg = config.load(config_path)
+    run = config.new_run(cfg, "ingest")
     table = Path(cfg["data_dir"]) / "bronze" / "bronze_scenes.parquet"
     try:
         rows, scene_files = ingest_scenes(cfg)
@@ -31,9 +34,35 @@ def ingest(config_path: Config) -> None:
         typer.echo(f"Ingest failed: {e}", err=True)
         raise typer.Exit(1)
     downloads = scene_files + boundary_files
-    run = config.record_run(cfg, "ingest", downloads=downloads)
+    config.save_run(cfg, run, downloads=downloads)
     for role, scene, bands in lakehouse.query(
         "select role, scene_id, count(*) from t group by all order by max(acquired_at)", table
     ):
         typer.echo(f"{role:7} {scene}  {bands} bands")
     typer.echo(f"Files downloaded: {downloads}. Run {run['run_id']}")
+
+
+@app.command()
+def detect(config_path: Config) -> None:
+    """Measure the burned area with dNBR at every threshold in the config."""
+    cfg = config.load(config_path)
+    data = Path(cfg["data_dir"])
+    scenes_table = data / "bronze" / "bronze_scenes.parquet"
+    boundary = data / "bronze" / "bronze_boundary.parquet"
+    if not (scenes_table.exists() and boundary.exists()):
+        typer.echo("Bronze files are missing. Run `burnscar ingest` first.", err=True)
+        raise typer.Exit(1)
+    run = config.new_run(cfg, "detect")
+    polygons, summary = burned.detect(
+        cfg, pq.read_table(scenes_table).to_pylist(), gpd.read_parquet(boundary), run["run_id"]
+    )
+    polygons.to_parquet(data / "silver" / "silver_burn_polygons.parquet")
+    gold = data / "gold" / "gold_burn_summary.parquet"
+    lakehouse.write(summary, lakehouse.GOLD_BURN_SUMMARY, gold)
+    config.save_run(cfg, run)
+    typer.echo("threshold  ha inside park  ha outside (window only)")
+    for t, inside, outside in lakehouse.query(
+        "select threshold, ha_inside, ha_outside from t order by threshold", gold
+    ):
+        typer.echo(f"{t:9.2f}  {inside:14,.1f}  {outside:24,.1f}")
+    typer.echo(f"No threshold is chosen yet; that needs labels (phase 3). Run {run['run_id']}")

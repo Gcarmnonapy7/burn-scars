@@ -14,6 +14,13 @@ BRONZE_SCENES = pa.schema([
     ("path", pa.string()),
 ])
 
+GOLD_BURN_SUMMARY = pa.schema([
+    ("event_id", pa.string()), ("method", pa.string()), ("threshold", pa.float64()),
+    ("ha_inside", pa.float64()), ("ha_outside", pa.float64()),
+    ("ha_unmeasured_inside", pa.float64()), ("ha_official", pa.float64()),
+    ("diff_pct", pa.float64()), ("run_id", pa.string()),
+])
+
 
 def write(rows: list[dict], schema: pa.Schema, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)

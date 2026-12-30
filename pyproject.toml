@@ -5,8 +5,8 @@ description = "Burned area from free Sentinel-2 images"
 license = "AGPL-3.0-only"
 requires-python = ">=3.12"
 dependencies = [
-  "duckdb", "geopandas", "matplotlib", "numpy", "pyarrow", "pyproj", "pystac-client",
-  "pyyaml", "rasterio", "requests", "rioxarray", "shapely", "typer",
+  "duckdb", "geopandas", "matplotlib", "numpy", "pandas", "pyarrow", "pyproj", "pystac-client",
+  "pyyaml", "rasterio", "requests", "rioxarray", "scipy", "shapely", "typer",
 ]
 
 [project.scripts]

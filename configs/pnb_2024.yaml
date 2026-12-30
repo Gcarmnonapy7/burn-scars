@@ -22,3 +22,11 @@ boundary:
   # ICMBio puts the release date in the file name, so this link can expire.
   url: https://www.gov.br/icmbio/pt-br/dados-icmbio/dados_geoespaciais/mapa-tematico-e-dados-geoestatisticos-das-unidades-de-conservacao-federais/limite_ucs_federais_22122026.zip
   cd_cnuc: "0000.00.0159"        # Parque Nacional de Brasília
+
+detect:
+  thresholds: [0.10, 0.15, 0.20, 0.27, 0.30]
+  # SCL classes to drop: no-data, defective, cloud shadow, water, cloud (medium, high), cirrus.
+  # Classes 2 (dark) and 7 (unclassified) stay, because fresh burn scars often get them.
+  mask_scl: [0, 1, 3, 6, 8, 9, 10]
+  min_patch_ha: 1
+  equal_area_epsg: 6933
