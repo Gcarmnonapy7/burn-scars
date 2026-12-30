@@ -5,7 +5,7 @@ from pathlib import Path
 import geopandas as gpd
 import requests
 
-from burnscar.ingest import TIMEOUT, IngestError, sha256
+from burnscar.ingest import IngestError, download, sha256
 
 
 def ingest_boundary(cfg: dict) -> tuple[Path, int]:
@@ -23,10 +23,12 @@ def ingest_boundary(cfg: dict) -> tuple[Path, int]:
             return dest, 0
 
     try:
-        r = requests.get(b["url"], timeout=TIMEOUT)
-        r.raise_for_status()
+        r = download(b["url"])
     except requests.RequestException as e:
-        raise IngestError(f"Boundary download failed; ICMBio may have renamed the file: {e}")
+        hint = ""
+        if getattr(e.response, "status_code", None) == 404:
+            hint = " ICMBio may have published a newer file; update boundary.url in the config."
+        raise IngestError(f"Boundary download failed: {e}.{hint}")
     archive.parent.mkdir(parents=True, exist_ok=True)
     tmp = archive.with_suffix(".part")
     tmp.write_bytes(r.content)

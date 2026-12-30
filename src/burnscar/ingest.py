@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import re
+import time
 from pathlib import Path
 
 import pyarrow.parquet as pq
@@ -28,6 +29,21 @@ GDAL_ENV = {
 
 class IngestError(RuntimeError):
     pass
+
+
+def download(url: str, attempts: int = 4) -> requests.Response:
+    """GET with retries. A 4xx answer is final, except 408 and 429."""
+    for attempt in range(1, attempts + 1):
+        try:
+            r = requests.get(url, timeout=TIMEOUT)
+            r.raise_for_status()
+            return r
+        except requests.RequestException as e:
+            status = getattr(e.response, "status_code", None)
+            final = status is not None and 400 <= status < 500 and status not in (408, 429)
+            if final or attempt == attempts:
+                raise
+            time.sleep(2**attempt)
 
 
 def sha256(path: Path) -> str:
@@ -61,8 +77,7 @@ def fetch_item(stac: dict, scene_id: str) -> tuple[dict, str]:
     except (APIError, requests.RequestException) as api_error:
         url = static_item_url(stac["static_items"], scene_id)
         try:
-            r = requests.get(url, timeout=TIMEOUT)
-            r.raise_for_status()
+            r = download(url)
         except requests.RequestException as e:
             raise IngestError(f"{scene_id}: API failed ({api_error}); static item failed ({e})")
         item, source = r.json(), url

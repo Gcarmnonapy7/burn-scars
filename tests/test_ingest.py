@@ -80,3 +80,23 @@ def test_config_hash_follows_the_file(tmp_path):
     first = load(p)["config_hash"]
     p.write_text("event_id: b\n")
     assert load(p)["config_hash"] != first
+
+
+@pytest.mark.parametrize("status, calls", [(503, 3), (404, 1)])
+def test_download_retries_temporary_errors_only(monkeypatch, status, calls):
+    seen = []
+
+    def get(url, timeout):
+        seen.append(url)
+        r = requests.Response()
+        r.status_code = 200 if len(seen) == 3 else status
+        return r
+
+    monkeypatch.setattr(ingest.requests, "get", get)
+    monkeypatch.setattr(ingest.time, "sleep", lambda s: None)
+    if status == 404:
+        with pytest.raises(requests.HTTPError):
+            ingest.download("https://x")
+    else:
+        assert ingest.download("https://x").status_code == 200
+    assert len(seen) == calls
