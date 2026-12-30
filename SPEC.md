@@ -57,11 +57,11 @@ Healthy vegetation reflects near infrared; burned ground reflects shortwave infr
 
 1. Convert to reflectance first: `value * 0.0001 - 0.1`. The scale and offset are in each asset’s `raster:bands`; skipping the offset distorts the ratio.
 2. Use `nir08` (B8A) and `swir22` (B12), both 20 m, on their native EPSG:32722 grid.
-3. Mask cloud, shadow, water and no-data in either date, using the `scl` band.
+3. Mask cloud, cloud shadow, water, defective and no-data pixels in either date, using the `scl` band (classes 0, 1, 3, 6, 8, 9 and 10). Keep class 2 (dark or topographic shadow) and class 7 (unclassified), because fresh burn scars are often given those labels.
 4. Compute dNBR and build masks at 0.10, 0.15, 0.20, 0.27 and 0.30.
 5. Remove patches under 1 ha, turn the rest into polygons, and compute area in an equal-area projection.
 
-**Choosing the threshold.** Published values run from +0.1 to +0.3 depending on vegetation, so it has to be tested here. Label 200 random points by eye, half inside the candidate scar and half outside. Pick the threshold with the best F1 score and record it before comparing with 1,473 ha. Never tune it to match the official figure.
+**Choosing the threshold.** Published values run from +0.1 to +0.3 depending on vegetation, so it has to be tested here. Label 200 random points by eye, half inside the candidate scar and half outside. Split them at random into 100 tuning points and 100 test points, each half inside and half outside. Pick the threshold with the best F1 score on the tuning points, report its F1 on the test points, and record both before comparing with 1,473 ha. Never tune it to match the official figure.
 
 ### Step 2: challenge it with YOLO26
 
@@ -71,7 +71,7 @@ Use the semantic model, `yolo26n-sem.pt`, because it labels every pixel and burn
 - **Labels:** in HLS masks, 1 is burned, 0 is not burned, and -1 becomes 255.
 - **Splits:** carve a validation set out of the 540 training scenes. Keep the 264 validation scenes untouched as the test set.
 - **Inference:** resample the Brasília image to 30 m to match HLS, tile it at 512 px with overlap, then stitch.
-- **Score:** IoU, precision and recall on the HLS test set, and on the 200 Brasília points.
+- **Score:** IoU, precision and recall on the HLS test set, and on the 100 Brasília test points.
 
 Expect a drop in Brasília: the training scenes are all from the contiguous United States. YOLO also sees only one date, so it may count the older forest scar. Both are findings worth posting, not bugs to hide.
 
@@ -117,6 +117,7 @@ burn-scars/
     yolo/                 prepare, train, predict
     video.py              frames and ffmpeg encode
   tests/
+  labels/                 hand-labelled points, tracked in git
   data/                   git-ignored
   out/                    figures, video, results.json
 ```
@@ -129,7 +130,7 @@ Libraries: pystac-client, rasterio, rioxarray, geopandas, shapely, duckdb, pyarr
 | --- | --- | --- |
 | `bronze_scenes` | scene and band | scene\_id, band, acquired\_at, scale, offset, sha256, path |
 | `silver_burn_polygons` | patch, method and threshold | event\_id, method, threshold, area\_ha, inside\_park, geometry |
-| `silver_label_points` | hand-labelled point | point\_id, lon, lat, burned, labelled\_at |
+| `silver_label_points` | hand-labelled point | point\_id, lon, lat, split, burned, labelled\_at |
 | `gold_burn_summary` | event, method and threshold | ha\_inside, ha\_outside, ha\_official, diff\_pct, run\_id |
 | `gold_method_scores` | method and test set | iou, precision, recall, f1, n, run\_id |
 
@@ -162,7 +163,7 @@ the results, commit, and stop so I can review before the next phase.
 - Every number in the README, video or post is read from a gold table.
 - Read scale and offset from the STAC item; do not hard-code them.
 - Store the scene IDs, config hash and git commit with every run.
-- Keep data, model weights and video out of git.
+- Keep data, model weights and video out of git. Hand labels are the exception: they live in `labels/` so a fresh clone can reproduce the result.
 - Check current Ultralytics docs before writing the dataset YAML.
 
 ### Phases
@@ -172,12 +173,12 @@ the results, commit, and stop so I can review before the next phase.
 2. **Detect.** Produce dNBR, masks, polygons and the summary for all five thresholds.
    - Passes when unit tests cover the offset, a known NBR value and the area of a synthetic square.
    - Passes when the national forest scar is not reported as new burn. If it is, investigate before going on.
-3. **Label and score.** Generate 200 points with image chips; Gab labels them; score each threshold.
-   - Passes when the chosen threshold and its F1 are saved before the official figure is loaded.
+3. **Label and score.** Generate 200 points with image chips; Gab labels them; score each threshold on the 100 tuning points.
+   - Passes when the chosen threshold and its F1 on the 100 test points are saved before the official figure is loaded.
 4. **Video.** Render `out/before_after.mp4` from the shot list below.
    - Passes when it plays muted, is readable on a phone, and its numbers match `gold_burn_summary`.
 5. **YOLO.** Prepare HLS, train `yolo26n-sem`, predict on Brasília and score both methods.
-   - Passes when the test set was never used in training and both methods are scored on the same 200 points.
+   - Passes when the test set was never used in training and both methods are scored on the same 100 test points.
 6. **Publish.** README with the result, method, limits and one-command setup.
    - Passes when a fresh clone reproduces the hectares.
 
@@ -220,7 +221,7 @@ Fill every bracket from the gold tables before posting. Pick one language per po
 >
 > • Burned ground reflects infrared light differently, so I compare the two dates pixel by pixel
 >
-> • I checked the result against 200 points I labelled by hand (F1: \[F1\])
+> • I checked the result against 100 points I labelled by hand and kept aside for the test (F1: \[F1\])
 >
 > • Everything lands in Parquet and DuckDB, so the next fire is a new config file, not a new project
 >
@@ -244,7 +245,7 @@ Fill every bracket from the gold tables before posting. Pick one language per po
 >
 > • O solo queimado reflete o infravermelho de outro jeito, então comparo as duas datas pixel a pixel
 >
-> • Conferi o resultado com 200 pontos que rotulei à mão (F1: \[F1\])
+> • Conferi o resultado com 100 pontos que rotulei à mão e separei para o teste (F1: \[F1\])
 >
 > • Tudo vai para Parquet e DuckDB: o próximo incêndio é um novo arquivo de configuração, não um novo projeto
 >

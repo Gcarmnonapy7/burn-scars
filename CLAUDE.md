@@ -8,7 +8,7 @@ Copied from the "Rules" list in SPEC.md, which is the source of truth for this p
 - Every number in the README, video or post is read from a gold table.
 - Read scale and offset from the STAC item; do not hard-code them.
 - Store the scene IDs, config hash and git commit with every run.
-- Keep data, model weights and video out of git.
+- Keep data, model weights and video out of git. Hand labels are the exception: they live in `labels/` so a fresh clone can reproduce the result.
 - Check current Ultralytics docs before writing the dataset YAML.
 
 # Commands
