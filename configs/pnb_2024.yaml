@@ -1,0 +1,24 @@
+event_id: pnb_2024
+data_dir: data
+
+stac:
+  api: https://earth-search.aws.element84.com/v1
+  collection: sentinel-2-c1-l2a
+  # Same STAC items as static files, used only if the API cannot be reached.
+  static_items: https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a
+
+scenes:
+  before: S2B_T22LHH_20240913T133156_L2A
+  after: S2B_T22LHH_20240923T133143_L2A
+
+bands: [red, nir08, swir22, scl]   # B04, B8A, B12, SCL
+
+window:
+  bbox: [-48.165, -15.783, -47.860, -15.483]   # lon/lat, the park
+  buffer_m: 2000                               # margin, for burn outside the park
+  snap_m: 20                                   # shared grid for 10 m and 20 m bands
+
+boundary:
+  # ICMBio puts the release date in the file name, so this link can expire.
+  url: https://www.gov.br/icmbio/pt-br/dados-icmbio/dados_geoespaciais/mapa-tematico-e-dados-geoestatisticos-das-unidades-de-conservacao-federais/limite_ucs_federais_22122026.zip
+  cd_cnuc: "0000.00.0159"        # Parque Nacional de Brasília

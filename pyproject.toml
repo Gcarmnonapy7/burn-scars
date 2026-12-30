@@ -1,0 +1,25 @@
+[project]
+name = "burnscar"
+version = "0.1.0"
+description = "Burned area from free Sentinel-2 images"
+license = "AGPL-3.0-only"
+requires-python = ">=3.12"
+dependencies = [
+  "duckdb", "geopandas", "matplotlib", "numpy", "pyarrow", "pyproj", "pystac-client",
+  "pyyaml", "rasterio", "requests", "rioxarray", "shapely", "typer",
+]
+
+[project.scripts]
+burnscar = "burnscar.cli:app"
+
+[dependency-groups]
+dev = ["pytest"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["data: checks files produced by `burnscar ingest`"]
+addopts = "-m 'not data'"

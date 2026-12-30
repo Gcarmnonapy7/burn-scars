@@ -1,0 +1,18 @@
+# Rules
+
+Copied from the "Rules" list in SPEC.md, which is the source of truth for this project.
+
+- Work one phase at a time and stop at the end of each for review.
+- Never invent a result. If a download or a step fails, say so and stop.
+- Never change the threshold to get closer to the official figure.
+- Every number in the README, video or post is read from a gold table.
+- Read scale and offset from the STAC item; do not hard-code them.
+- Store the scene IDs, config hash and git commit with every run.
+- Keep data, model weights and video out of git.
+- Check current Ultralytics docs before writing the dataset YAML.
+
+# Commands
+
+- `uv sync` installs, `uv run pytest` runs the offline tests.
+- `uv run burnscar ingest --config configs/pnb_2024.yaml` runs phase 1.
+- `uv run pytest -m data` checks the ingested files (run ingest first).
