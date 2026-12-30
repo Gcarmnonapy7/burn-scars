@@ -2,7 +2,7 @@
 
 Measures the area burned in Brasília National Park in September 2024 from two free Sentinel-2 images. The design is in [SPEC.md](SPEC.md).
 
-**Status:** phases 1 and 2 of 6 (ingest, detect) are built. The burned area is measured at five thresholds; the final figure waits until hand labels choose one of them.
+**Status:** phases 1 and 2 of 6 (ingest, detect) are done and phase 3 (label and score) is waiting for hand labels. The burned area is measured at five thresholds; the final figure waits until hand labels choose one of them.
 
 ```bash
 uv sync

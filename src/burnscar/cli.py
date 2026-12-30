@@ -7,7 +7,7 @@ import geopandas as gpd
 import pyarrow.parquet as pq
 import typer
 
-from burnscar import burned, config, lakehouse
+from burnscar import burned, config, labels, lakehouse
 from burnscar.boundary import ingest_boundary
 from burnscar.ingest import IngestError, ingest_scenes
 
@@ -66,3 +66,61 @@ def detect(config_path: Config) -> None:
     ):
         typer.echo(f"{t:9.2f}  {inside:14,.1f}  {outside:24,.1f}")
     typer.echo(f"No threshold is chosen yet; that needs labels (phase 3). Run {run['run_id']}")
+
+
+@app.command()
+def label(config_path: Config) -> None:
+    """Draw the points to classify and write the labelling page."""
+    cfg = config.load(config_path)
+    bronze = Path(cfg["data_dir"]) / "bronze"
+    path = labels.points_path(cfg)
+    try:
+        points = labels.make_points(cfg, gpd.read_parquet(bronze / "bronze_boundary.parquet"))
+        if path.exists() and path.read_text() != points.to_csv(index=False):
+            raise labels.LabelError(f"{path} holds a different sample. Existing labels would no longer fit.")
+    except labels.LabelError as e:
+        typer.echo(f"Label failed: {e}", err=True)
+        raise typer.Exit(1)
+    path.parent.mkdir(exist_ok=True)
+    points.to_csv(path, index=False)
+    page = Path("out") / "label.html"
+    labels.write_page(cfg, points, pq.read_table(bronze / "bronze_scenes.parquet").to_pylist(), page)
+    typer.echo(f"{len(points)} points in {path}. Open {page} and save the answers as {labels.labels_path(cfg)}")
+
+
+@app.command()
+def score(config_path: Config) -> None:
+    """Choose the threshold from hand labels, then compare with the official figure."""
+    cfg = config.load(config_path)
+    data = Path(cfg["data_dir"])
+    run = config.new_run(cfg, "score")
+    try:
+        labelled = labels.load_labels(cfg)
+        dnbr, transform, _ = labels.read_dnbr(cfg)
+        scores, chosen = labels.score_thresholds(
+            cfg, labelled, labels.masks(cfg, dnbr, transform), run["run_id"]
+        )
+    except labels.LabelError as e:
+        typer.echo(f"Score failed: {e}", err=True)
+        raise typer.Exit(1)
+    labelled.to_parquet(data / "silver" / "silver_label_points.parquet")
+    scores_table = data / "gold" / "gold_method_scores.parquet"
+    lakehouse.write(scores, lakehouse.GOLD_METHOD_SCORES, scores_table)
+
+    # The choice is on disk. Only now is the official figure read.
+    official = cfg["official"]["ha"]
+    summary_table = data / "gold" / "gold_burn_summary.parquet"
+    summary = pq.read_table(summary_table).to_pylist()
+    for r in summary:
+        r["ha_official"] = official
+        r["diff_pct"] = (r["ha_inside"] - official) / official * 100
+    lakehouse.write(summary, lakehouse.GOLD_BURN_SUMMARY, summary_table)
+    config.save_run(cfg, run, chosen_threshold=chosen)
+
+    typer.echo("points            threshold     F1    IoU  precision  recall    n")
+    for r in scores:
+        cells = "  ".join("  n/a" if r[k] is None else f"{r[k]:5.3f}" for k in ("f1", "iou", "precision", "recall"))
+        typer.echo(f"{r['test_set']:17} {r['threshold']:8.2f}  {cells}  {r['n']:4d}")
+    row = next(r for r in summary if r["threshold"] == chosen)
+    typer.echo(f"Chosen threshold {chosen}: {row['ha_inside']:,.0f} ha inside the park, "
+               f"{row['diff_pct']:+.1f}% against {official:,} ha")

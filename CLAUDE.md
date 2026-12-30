@@ -16,4 +16,5 @@ Copied from the "Rules" list in SPEC.md, which is the source of truth for this p
 - `uv sync` installs, `uv run pytest` runs the offline tests.
 - `uv run burnscar ingest --config configs/pnb_2024.yaml` runs phase 1.
 - `uv run burnscar detect --config configs/pnb_2024.yaml` runs phase 2.
+- `uv run burnscar label` then `uv run burnscar score` (same `--config`) run phase 3. Never write answers into `labels/*_labels.csv` yourself; they come from a person.
 - `uv run pytest -m data` checks the real files (run ingest and detect first).

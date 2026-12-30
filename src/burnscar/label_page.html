@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Burn scar labelling</title>
+<meta name="claude:search" content="A labelling tool for satellite image chips. It shows one marked spot at a time in before and after false-colour pictures, and the person answers burned, not burned or can't tell. Dark screen with four square pictures, three large buttons, keyboard shortcuts and a progress bar. Also called an image annotation or ground truth tool.">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap');
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:dark;background:#1d1a17;color:#f4efe8;font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+main{max-width:860px;margin:auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between}
+h1{font-size:22px;line-height:1.1;margin:0}
+#count{font-variant-numeric:tabular-nums}
+#save{color:#c9bfb2;font-size:14px}
+.bar{height:6px;background:#3a342e;border-radius:3px;margin:10px 0 14px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#ff7a3d}
+.pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+figure{margin:0}
+figcaption{font-size:14px;margin-bottom:4px}
+.chip{position:relative;aspect-ratio:1;background-repeat:no-repeat;border-radius:4px;overflow:hidden}
+.near{image-rendering:pixelated}
+.chip::after{content:"";position:absolute;left:50%;top:50%;border:2px solid #fff;outline:1px solid #000}
+.near::after{width:5%;height:5%;transform:translate(-25%,-25%)}
+.far::after{width:9%;height:9%;border-radius:50%;transform:translate(-50%,-50%)}
+.far{width:72%;margin-top:0}
+.ask{font-size:20px;font-weight:700;margin:16px 0 8px}
+.answers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+button{font:600 16px/1.2 Archivo,system-ui,sans-serif;min-height:56px;padding:6px 8px;border:2px solid #6b6157;border-radius:8px;background:#2b2621;color:#f4efe8;cursor:pointer}
+button small{display:block;font-weight:400;font-size:13px;color:#c9bfb2}
+button:focus-visible{outline:3px solid #ffd9c4;outline-offset:2px}
+button[aria-pressed=true]{background:#ff7a3d;border-color:#ff7a3d;color:#1d1a17}
+button[aria-pressed=true] small{color:#1d1a17}
+button:disabled{opacity:.4;cursor:default}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+nav button{min-height:44px;font-size:15px;flex:1 1 130px}
+section{border-top:1px solid #3a342e;margin-top:20px;padding-top:12px}
+h2{font-size:18px;margin:0 0 6px}
+ul{padding-left:20px;margin:0}
+li{margin:4px 0}
+#done{background:#ff7a3d;color:#1d1a17;padding:12px 14px;border-radius:8px;font-weight:600;margin:0 0 12px}
+[hidden]{display:none!important}
+@media(max-width:480px){main{padding:12px}.far{width:100%}}
+</style></head><body><main>
+<header><h1>Burn scar labelling</h1><span id="count"></span><span id="save" role="status">Loading saved answers</span></header>
+<div class="bar"><i id="fill"></i></div>
+<p id="done" hidden>All points are answered. Go back to the chat and tell Claude you're done. You can still change any answer here first.</p>
+<div class="pics">
+<figure><figcaption>Before, <span id="d0"></span></figcaption><div class="chip near" id="n0"></div></figure>
+<figure><figcaption>After, <span id="d1"></span></figcaption><div class="chip near" id="n1"></div></figure>
+<div class="chip far" id="f0"></div><div class="chip far" id="f1"></div>
+</div>
+<p class="ask">Did the marked spot burn between the two dates?</p>
+<div class="answers">
+<button id="yes" data-a="yes">Burned<small>key B</small></button>
+<button id="no" data-a="no">Not burned<small>key N</small></button>
+<button id="unsure" data-a="unsure">Can't tell<small>key U</small></button>
+</div>
+<nav><button id="prev">Previous</button><button id="next">Next</button><button id="open">Next unanswered</button><button id="copy">Copy answers</button></nav>
+<section><h2>How to read the pictures</h2><ul>
+<li>These are infrared pictures, so the colours are not natural. The top pair shows 800 m around the spot, and the bottom pair shows 2.4 km.</li>
+<li>Green is living plants. Tan and olive are dry grass or bare soil. Black is water.</li>
+<li>Fresh burn is dark red-brown on the after picture, where the before picture was green, tan or olive.</li>
+<li>If the spot was already dark red-brown before, and looks the same after, answer Not burned. That is an older fire.</li>
+<li>Judge only the small square in the middle. If it sits on an edge and you can't decide, answer Can't tell.</li>
+<li>The detector's own answer is not on this page, so your labels stay independent.</li>
+</ul></section>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>{
+const D=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i);
+const KEY='burnscar-'+D.sample,N=D.ids.length,rows=Math.ceil(N/D.columns);
+let at=0,moved=false,db=null,ready=false,busy=false,ans={};const pending=new Set();
+try{ans=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+const day=s=>new Date(s+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+$('d0').textContent=day(D.dates.before);$('d1').textContent=day(D.dates.after);
+for(const [k,ids] of [['before',['n0','f0']],['after',['n1','f1']]])for(const i of ids)$(i).style.backgroundImage=`url(${D[k]})`;
+function place(el,span){ // span = pixels of the chip shown across the box
+  const z=el.clientWidth/span,x=at%D.columns*D.size,y=Math.floor(at/D.columns)*D.size,o=(D.size-span)/2;
+  el.style.backgroundSize=`${D.columns*D.size*z}px ${rows*D.size*z}px`;
+  el.style.backgroundPosition=`${-(x+o)*z}px ${-(y+o)*z}px`;
+}
+const firstOpen=()=>{for(let k=1;k<=N;k++){const i=(at+k)%N;if(!ans[D.ids[i]])return i}return -1};
+function draw(){
+  place($('n0'),40);place($('n1'),40);place($('f0'),D.size);place($('f1'),D.size);
+  const n=D.ids.filter(i=>ans[i]).length,a=ans[D.ids[at]];
+  $('count').textContent=`Point ${at+1} of ${N}, ${n} answered`;$('fill').style.width=100*n/N+'%';
+  for(const b of document.querySelectorAll('[data-a]'))b.setAttribute('aria-pressed',String(a?.burned===b.dataset.a));
+  $('prev').disabled=at===0;$('next').disabled=at===N-1;$('open').disabled=n===N;$('done').hidden=n<N;
+}
+const go=i=>{if(i>=0&&i<N){at=i;draw()}};
+function status(){$('save').textContent=!ready?'Loading saved answers':!db?'Saved in this browser only. Use Copy answers when done':pending.size?`Saving ${pending.size}`:'All answers saved'}
+async function flush(){
+  if(!db||!ready||busy)return;busy=true;
+  while(pending.size){
+    const id=[...pending][0],a=ans[id];
+    try{await db.doc('labels/'+id).set({point_id:id,burned:a.burned,labelled_at:a.labelled_at,sample:D.sample});if(ans[id]===a)pending.delete(id)}
+    catch(e){$('save').textContent='Not saved yet, trying again';busy=false;setTimeout(flush,5000);return}
+    status();
+  }
+  busy=false;status();
+}
+function answer(v){
+  const id=D.ids[at];moved=true;
+  ans[id]={burned:v,labelled_at:new Date().toISOString()};pending.add(id);
+  try{localStorage.setItem(KEY,JSON.stringify(ans))}catch{}
+  status();flush();draw();
+  const i=firstOpen();if(i>=0)setTimeout(()=>go(i),120);
+}
+for(const b of document.querySelectorAll('[data-a]'))b.onclick=()=>answer(b.dataset.a);
+$('prev').onclick=()=>go(at-1);$('next').onclick=()=>go(at+1);$('open').onclick=()=>go(firstOpen());
+$('copy').onclick=async()=>{
+  const t='point_id,burned,labelled_at\n'+D.ids.filter(i=>ans[i]).map(i=>[i,ans[i].burned,ans[i].labelled_at].join()).join('\n')+'\n';
+  try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch{$('copy').textContent='Copy was blocked'}
+  setTimeout(()=>$('copy').textContent='Copy answers',2000)};
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+  const f={b:()=>answer('yes'),n:()=>answer('no'),u:()=>answer('unsure'),arrowleft:()=>go(at-1),arrowright:()=>go(at+1)}[e.key.toLowerCase()];
+  if(f){e.preventDefault();f()}});
+const ro=new ResizeObserver(draw);ro.observe($('n0'));
+const h=window.claude?.hot;h?.snapshot?.(()=>({at}));
+const start=d=>{if(d?.at>0){moved=true;go(d.at)}else if(ans[D.ids[0]]&&firstOpen()>=0)go(firstOpen());draw()};
+h?.ready?h.ready(start):start(h?.data);
+(async()=>{
+  try{db=window.claude?.use?await claude.use('db'):null}catch{}
+  if(!db){ready=true;status();return}
+  const load=async()=>{
+    try{
+      const s=await db.collection('labels').limit(1000).get();
+      if(s.metadata?.fromCache)throw 0;
+      const got=new Set();
+      for(const x of s.docs){const r=x.data();if(r.sample!==D.sample||!D.ids.includes(r.point_id))continue;
+        got.add(r.point_id);if(!pending.has(r.point_id))ans[r.point_id]={burned:r.burned,labelled_at:r.labelled_at}}
+      for(const i of D.ids)if(ans[i]&&!got.has(i))pending.add(i);
+      ready=true;if(!moved&&ans[D.ids[at]]){const i=firstOpen();if(i>=0)at=i}
+      draw();status();flush();
+    }catch{$('save').textContent="Can't reach saved answers, trying again";setTimeout(load,5000)}
+  };load();
+})();
+}</script></body></html>

@@ -21,6 +21,12 @@ GOLD_BURN_SUMMARY = pa.schema([
     ("diff_pct", pa.float64()), ("run_id", pa.string()),
 ])
 
+GOLD_METHOD_SCORES = pa.schema([
+    ("event_id", pa.string()), ("method", pa.string()), ("threshold", pa.float64()),
+    ("test_set", pa.string()), ("iou", pa.float64()), ("precision", pa.float64()),
+    ("recall", pa.float64()), ("f1", pa.float64()), ("n", pa.int64()), ("run_id", pa.string()),
+])
+
 
 def write(rows: list[dict], schema: pa.Schema, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)

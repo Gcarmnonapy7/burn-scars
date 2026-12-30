@@ -30,3 +30,14 @@ detect:
   mask_scl: [0, 1, 3, 6, 8, 9, 10]
   min_patch_ha: 1
   equal_area_epsg: 6933
+
+label:
+  # Points are drawn inside the park, because that is the figure being reported.
+  points: 200            # half inside the widest candidate scar, half outside; each half split tuning/test
+  seed: 20240915
+  chip_px: 120           # 2.4 km context at 20 m
+  tie_break: highest     # if thresholds tie on F1, take the highest, the most cautious claim
+
+official:                # read only after the threshold choice has been saved
+  ha: 1473
+  source: https://www.brasildefato.com.br/2024/09/26/projeto-da-unb-mostra-niveis-severos-de-poluicao-relacionados-ao-incendio-no-parque-nacional-de-brasilia/

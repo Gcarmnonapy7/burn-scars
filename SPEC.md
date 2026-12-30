@@ -61,7 +61,7 @@ Healthy vegetation reflects near infrared; burned ground reflects shortwave infr
 4. Compute dNBR and build masks at 0.10, 0.15, 0.20, 0.27 and 0.30.
 5. Remove patches under 1 ha, turn the rest into polygons, and compute area in an equal-area projection.
 
-**Choosing the threshold.** Published values run from +0.1 to +0.3 depending on vegetation, so it has to be tested here. Label 200 random points by eye, half inside the candidate scar and half outside. Split them at random into 100 tuning points and 100 test points, each half inside and half outside. Pick the threshold with the best F1 score on the tuning points, report its F1 on the test points, and record both before comparing with 1,473 ha. Never tune it to match the official figure.
+**Choosing the threshold.** Published values run from +0.1 to +0.3 depending on vegetation, so it has to be tested here. Label 200 random points by eye, half inside the candidate scar and half outside. Split them at random into 100 tuning points and 100 test points, each half inside and half outside. Draw all of them inside the park, because that is the figure being reported, and take the 0.10 mask as the candidate scar. Pick the threshold with the best F1 score on the tuning points (if thresholds tie, take the highest), report its F1 on the test points, and record both before comparing with 1,473 ha. Never tune it to match the official figure.
 
 ### Step 2: challenge it with YOLO26
 

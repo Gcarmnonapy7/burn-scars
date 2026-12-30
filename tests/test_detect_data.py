@@ -36,8 +36,9 @@ def test_summary_covers_every_threshold_and_matches_the_polygons(polygons, summa
         assert r["ha_outside"] == pytest.approx(p.loc[~p["inside_park"], "area_ha"].sum())
 
 
-def test_official_figure_is_not_loaded_yet(summary):
-    assert all(r["ha_official"] is None and r["diff_pct"] is None for r in summary)
+def test_official_figure_appears_only_after_scoring(summary):
+    if not (DATA / "gold" / "gold_method_scores.parquet").exists():
+        assert all(r["ha_official"] is None and r["diff_pct"] is None for r in summary)
 
 
 def test_old_national_forest_scar_is_not_new_burn(polygons):
