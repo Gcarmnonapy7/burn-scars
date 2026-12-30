@@ -6,7 +6,7 @@ Measures the area burned in Brasília National Park in September 2024 from two f
 
 ```bash
 uv sync
-uv run burnscar ingest --config configs/pnb_2024.yaml   # about 60 MB, no account needed
+uv run burnscar ingest --config configs/pnb_2024.yaml   # about 80 MB, no account needed
 uv run pytest                                           # offline tests
 uv run pytest -m data                                   # checks on the ingested files
 ```
