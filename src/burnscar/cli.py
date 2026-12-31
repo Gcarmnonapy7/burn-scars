@@ -76,13 +76,13 @@ def label(config_path: Config) -> None:
     path = labels.points_path(cfg)
     try:
         points = labels.make_points(cfg, gpd.read_parquet(bronze / "bronze_boundary.parquet"))
-        if path.exists() and path.read_text() != points.to_csv(index=False):
+        if path.exists() and path.read_text() != labels.points_csv(points):
             raise labels.LabelError(f"{path} holds a different sample. Existing labels would no longer fit.")
     except labels.LabelError as e:
         typer.echo(f"Label failed: {e}", err=True)
         raise typer.Exit(1)
     path.parent.mkdir(exist_ok=True)
-    points.to_csv(path, index=False)
+    path.write_text(labels.points_csv(points), newline="\n")
     page = Path("out") / "label.html"
     labels.write_page(cfg, points, pq.read_table(bronze / "bronze_scenes.parquet").to_pylist(), page)
     typer.echo(f"{len(points)} points in {path}. Open {page} and save the answers as {labels.labels_path(cfg)}")

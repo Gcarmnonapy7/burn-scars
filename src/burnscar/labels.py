@@ -54,6 +54,11 @@ def draw_points(candidate: np.ndarray, allowed: np.ndarray, n: int, seed: int) -
     return points
 
 
+def points_csv(points: pd.DataFrame) -> str:
+    """The sample as text, with the same line endings on every system."""
+    return points.to_csv(index=False, lineterminator="\n")
+
+
 def read_dnbr(cfg: dict):
     path = Path(cfg["data_dir"]) / "silver" / cfg["event_id"] / "dnbr.tif"
     if not path.exists():
@@ -113,7 +118,7 @@ def write_page(cfg: dict, points: pd.DataFrame, scenes: list[dict], dest: Path) 
     size = cfg["label"]["chip_px"]
     dates = {s["role"]: s["acquired_at"][:10] for s in scenes}
     data = {
-        "sample": hashlib.sha256(points.to_csv(index=False).encode()).hexdigest()[:12],
+        "sample": hashlib.sha256(points_csv(points).encode()).hexdigest()[:12],
         "ids": points["point_id"].tolist(), "size": size, "columns": COLUMNS,
         "dates": dates,
         "before": sprite(false_colour(scenes, "before"), points, size),

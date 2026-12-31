@@ -28,6 +28,12 @@ def test_sample_is_balanced_repeatable_and_stays_inside():
     assert p["stratum"].iloc[:100].nunique() == 2  # order does not reveal the stratum
 
 
+def test_points_text_is_the_same_on_every_system(monkeypatch):
+    points = pd.DataFrame({"point_id": ["p001"], "row": [1]})
+    monkeypatch.setattr("os.linesep", "\r\n")
+    assert labels.points_csv(points) == "point_id,row\np001,1\n"
+
+
 def test_known_scores():
     got = labels.score(np.array([1, 1, 1, 0, 0], bool), np.array([1, 1, 0, 1, 0], bool))
     assert got["f1"] == pytest.approx(2 / 3)
